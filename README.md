@@ -11,7 +11,7 @@
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI-F05138?logo=swift&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-<img src="docs/screenshots/now.jpg" width="620" alt="The Now tab: an animated shape rippling while the Mac moves, above live vibration and rotation charts">
+<img src="docs/screenshots/now.png" width="620" alt="The Now tab: an animated shape rippling while the Mac moves, above live vibration and rotation charts">
 
 </div>
 
@@ -38,9 +38,9 @@ The screenshots use the built-in demo mode, with made-up data.
 
 | Today | History |
 |---|---|
-| <img src="docs/screenshots/today.jpg" alt="Today tab with totals, a timeline and the latest periods"> | <img src="docs/screenshots/history.jpg" alt="History tab with hours per day and an hourly movement map"> |
+| <img src="docs/screenshots/today.png" alt="Today tab with totals, a timeline and the latest periods"> | <img src="docs/screenshots/history.png" alt="History tab with hours per day and an hourly movement map"> |
 | **Record and recognise** | **Menu bar panel** |
-| <img src="docs/screenshots/record.jpg" alt="Record tab with activity presets, training progress and recordings"> | <div align="center"><img src="docs/screenshots/panel.jpg" width="290" alt="Menu bar panel with live state, today's totals, record, pause and guard"></div> |
+| <img src="docs/screenshots/record.png" alt="Record tab with activity presets, training progress and recordings"> | <div align="center"><img src="docs/screenshots/panel.png" width="230" alt="Menu bar panel with live state, today's totals, record, pause and guard"></div> |
 
 ## Install
 
