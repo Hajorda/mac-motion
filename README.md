@@ -6,6 +6,8 @@
 
 **Your MacBook can feel movement. This menu bar app shows you what it feels.**
 
+**[Website](https://hajorda.github.io/mac-motion/)** · [Install](#install)
+
 [![CI](https://github.com/Hajorda/mac-motion/actions/workflows/ci.yml/badge.svg)](https://github.com/Hajorda/mac-motion/actions/workflows/ci.yml)
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-black?logo=apple)
 ![Swift](https://img.shields.io/badge/Swift-SwiftUI-F05138?logo=swift&logoColor=white)
@@ -100,6 +102,7 @@ IMU (about 200 Hz) → 50 Hz samples → Detector ─→ still / moving ─→ S
 | `Sources/MacMotion` | SwiftUI app and menu bar panel |
 | `Tests` | Unit tests: `swift test` |
 | `scripts` | App bundle and icon |
+| `docs` | [Website](https://hajorda.github.io/mac-motion/), served by GitHub Pages, and screenshots |
 
 ## Privacy
 

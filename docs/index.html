@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mac Motion — your MacBook can feel movement</title>
+<meta name="description" content="A macOS menu bar app that reads the MacBook motion sensor: still or moving, history, knock shortcuts, activity recognition and guard mode.">
+<meta property="og:title" content="Mac Motion">
+<meta property="og:description" content="Your MacBook can feel movement. This menu bar app shows you what it feels.">
+<meta property="og:image" content="https://hajorda.github.io/mac-motion/screenshots/now.png">
+<meta property="og:url" content="https://hajorda.github.io/mac-motion/">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-state="still">
+<div class="glow" aria-hidden="true"></div>
+
+<header>
+  <a class="brand" href="#top"><img src="icon.png" alt="" width="28" height="28"><span>Mac Motion</span></a>
+  <nav class="pills" aria-label="Sections">
+    <span class="pill" aria-hidden="true"></span>
+    <a href="#top">Now</a>
+    <a href="#features">Features</a>
+    <a href="#screens">Screens</a>
+    <a href="#install">Install</a>
+  </nav>
+  <a class="button ghost" href="https://github.com/Hajorda/mac-motion">GitHub</a>
+</header>
+
+<main>
+  <section class="hero" id="top">
+    <div class="intro appear">
+      <h1>Your MacBook can feel movement.</h1>
+      <p class="lead">Mac Motion reads the motion sensor inside Apple Silicon MacBooks and shows you what it feels. No admin password, no account, and your data stays on your Mac.</p>
+      <div class="actions">
+        <a class="button filled" href="#install">Install</a>
+        <a class="button" href="https://github.com/Hajorda/mac-motion">View the code</a>
+      </div>
+      <p class="fine">Free and open source · macOS 14 or newer · Apple Silicon MacBook</p>
+    </div>
+
+    <div class="live appear">
+      <div class="stage" id="stage">
+        <canvas id="orb" role="img" aria-label="Animated motion indicator"></canvas>
+      </div>
+      <p class="state" id="state" aria-live="polite">Still</p>
+      <p class="sub"><span id="since">for 0s</span><span id="tilt">tilt 0°</span></p>
+      <div class="card wave">
+        <div class="row"><strong>Vibration</strong><span id="accel">–</span></div>
+        <canvas id="wave" aria-hidden="true"></canvas>
+      </div>
+      <div class="actions center">
+        <button class="button" id="shake" type="button">Shake it</button>
+      </div>
+      <p class="fine center">A simulation: move your pointer over the shape. A web page cannot read your Mac's sensor.</p>
+    </div>
+  </section>
+
+  <section id="features">
+    <h2 class="appear">What it does</h2>
+    <div class="grid">
+      <article class="card appear"><i class="dot still"></i><h3>Live motion</h3><p>Still or moving, tilt, and the last 60 seconds of vibration and rotation.</p></article>
+      <article class="card appear"><i class="dot moving"></i><h3>Today and history</h3><p>A timeline, totals, 7 and 30 day charts and an hour-by-hour map.</p></article>
+      <article class="card appear"><i class="dot moving"></i><h3>Knock shortcuts</h3><p>Double or triple knock to record, mute, turn the display off or run a Shortcut.</p></article>
+      <article class="card appear"><i class="dot still"></i><h3>Activity recognition</h3><p>Learns typing, lap or carrying from your own labelled recordings, on your Mac.</p></article>
+      <article class="card appear"><i class="dot alarm"></i><h3>Guard mode</h3><p>Sounds an alarm when your Mac is lifted, tilted or shaken.</p></article>
+      <article class="card appear"><i class="dot still"></i><h3>Menu bar</h3><p>A compact panel with pause, record, guard and launch at login.</p></article>
+    </div>
+
+    <div class="card knock appear">
+      <div>
+        <h3>Try a knock</h3>
+        <p>Tap the pad two or three times, then wait. Like the app, it wants a moment of quiet before and after.</p>
+      </div>
+      <button class="pad" id="pad" type="button"><span id="padText">Knock here</span></button>
+    </div>
+  </section>
+
+  <section id="screens">
+    <h2 class="appear">Inside the app</h2>
+    <div class="appear">
+      <div class="pills shots" role="tablist" aria-label="Screenshots">
+        <span class="pill" aria-hidden="true"></span>
+        <button role="tab" type="button" aria-selected="true" aria-controls="shot" data-shot="now" data-w="584" data-h="618" data-text="The Now tab: a shape that ripples while the Mac moves, above live charts.">Now</button>
+        <button role="tab" type="button" aria-selected="false" aria-controls="shot" tabindex="-1" data-shot="today" data-w="619" data-h="654" data-text="Today: totals, a timeline and the latest periods.">Today</button>
+        <button role="tab" type="button" aria-selected="false" aria-controls="shot" tabindex="-1" data-shot="history" data-w="584" data-h="618" data-text="History: hours per day and an hourly movement map.">History</button>
+        <button role="tab" type="button" aria-selected="false" aria-controls="shot" tabindex="-1" data-shot="record" data-w="584" data-h="618" data-text="Record: activity presets, training progress and recordings.">Record</button>
+        <button role="tab" type="button" aria-selected="false" aria-controls="shot" tabindex="-1" data-shot="panel" data-w="209" data-h="252" data-text="The menu bar panel: live state, today's totals, record, pause and guard.">Panel</button>
+      </div>
+      <figure id="shot" role="tabpanel">
+        <div class="frame"><img id="shotImage" src="screenshots/now.png" width="584" height="618" alt="The Now tab: a shape that ripples while the Mac moves, above live charts."></div>
+        <figcaption><span id="shotText">The Now tab: a shape that ripples while the Mac moves, above live charts.</span> Shown in demo mode, with made-up data.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2 class="appear">Install</h2>
+    <p class="appear muted">You build it from source, so you need Xcode or its command line tools.</p>
+    <div class="card code appear">
+      <button class="button" id="copy" type="button">Copy</button>
+      <pre><code id="commands">git clone https://github.com/Hajorda/mac-motion.git
+cd mac-motion
+sh scripts/build-app.sh --install
+open "/Applications/Mac Motion.app"</code></pre>
+    </div>
+    <div class="grid two">
+      <article class="card appear"><h3>Private</h3><p>Everything is stored in <code>~/Library/Application Support/MacMotion/</code>. The app sends nothing anywhere.</p></article>
+      <article class="card appear"><h3>Good to know</h3><p>Tried on one machine, a MacBook Air M4 with macOS 26. Apple does not document this sensor, so an update can break it. Guard mode is not theft protection.</p></article>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Built by <strong>hajorda</strong> · <a href="https://github.com/Hajorda/mac-motion/blob/main/LICENSE">MIT license</a> · Sensor research by <a href="https://github.com/olvvier/apple-silicon-accelerometer">olvvier</a></p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
