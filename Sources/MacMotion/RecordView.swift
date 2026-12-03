@@ -7,6 +7,7 @@ struct RecordView: View {
     @State private var doomed: Recording?
 
     var body: some View {
+        ScrollView {
         VStack(spacing: 18) {
             RecordButton(active: model.recording != nil) { model.toggleRecording(label: label) }
                 .padding(.top, 16)
@@ -33,21 +34,32 @@ struct RecordView: View {
             .frame(height: 36)
             .appear(1)
 
+            if model.recording == nil {
+                HStack(spacing: 6) {
+                    ForEach(["Typing on desk", "On lap", "Carrying", "Resting on desk"], id: \.self) { preset in
+                        Button(preset) { label = preset }.buttonStyle(PressStyle())
+                    }
+                }
+                .transition(.opacity)
+            }
+            ActivityCard().appear(2)
+
             if model.recordings.isEmpty {
                 Text("No recordings yet").font(.callout).foregroundStyle(.secondary)
                     .padding(.top, 40).appear(2)
             } else {
-                ScrollView {
-                    LazyVStack(spacing: 10) {
-                        ForEach(model.recordings) { item in
-                            row(item).transition(.scale(scale: 0.95).combined(with: .opacity))
-                        }
+                LazyVStack(spacing: 10) {
+                    ForEach(model.recordings) { item in
+                        row(item).transition(.scale(scale: 0.95).combined(with: .opacity))
                     }
-                    .padding(.vertical, 2)
                 }
-                .appear(2)
+                .appear(3)
             }
         }
+        .padding(.vertical, 2)
+        }
+        .scrollIndicators(.never)
+        .onAppear { model.refreshStorage() }
         .confirmationDialog("Delete “\(doomed?.label ?? "")”?",
                             isPresented: Binding(get: { doomed != nil }, set: { if !$0 { doomed = nil } })) {
             Button("Delete", role: .destructive) {

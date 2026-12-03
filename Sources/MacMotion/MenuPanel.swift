@@ -80,7 +80,8 @@ struct MenuPanel: View {
         if let problem = model.problem { return problem }
         if model.paused { return "the sensor is off" }
         guard model.state != nil else { return "waiting for the sensor" }
-        return "for \(formatDuration(model.now - model.since))  ·  tilt \(Int(model.tilt.rounded()))°"
+        return model.activityText
+            ?? "for \(formatDuration(model.now - model.since))  ·  tilt \(Int(model.tilt.rounded()))°"
     }
 
     private var today: some View {

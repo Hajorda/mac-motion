@@ -93,6 +93,15 @@ public final class Store {
         }
     }
 
+    /// Samples of one recording.
+    public func samples(of id: Int64, limit: Int) -> [Sample] {
+        query("SELECT t, ax, ay, az, gx, gy, gz FROM samples WHERE session = ? ORDER BY t LIMIT ?",
+                     id, Int64(limit)) { row in
+            let v = (0..<7).map { sqlite3_column_double(row, Int32($0)) }
+            return Sample(t: v[0], ax: v[1], ay: v[2], az: v[3], gx: v[4], gy: v[5], gz: v[6])
+        }
+    }
+
     public func deleteRecording(_ id: Int64) {
         run("DELETE FROM samples WHERE session = ?", id)
         run("DELETE FROM sessions WHERE id = ?", id)

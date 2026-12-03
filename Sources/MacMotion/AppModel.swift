@@ -49,6 +49,10 @@ final class AppModel {
     private(set) var knockThreshold = KnockDetector().threshold
     /// The latest recognised knock, shown in Settings so the sensitivity can be tried out.
     private(set) var lastKnock: (count: Int, at: Date, outcome: String)?
+    private(set) var recognising = UserDefaults.standard.bool(forKey: "recognising")
+    private(set) var training = false
+    private(set) var report: ActivityClassifier.Report?
+    private(set) var activityGuess: ActivityClassifier.Guess?
     var showsMenuTime = UserDefaults.standard.bool(forKey: "menuTime") {
         didSet {
             UserDefaults.standard.set(showsMenuTime, forKey: "menuTime")
@@ -99,6 +103,13 @@ final class AppModel {
         }
         knockThreshold = engine.knockThreshold
         engine.onKnock = { [weak self] count in Task { @MainActor in self?.knocked(count) } }
+        engine.onActivity = { [weak self] guess in
+            Task { @MainActor in
+                guard let self, self.recognising, !self.paused else { return }
+                self.activityGuess = guess
+            }
+        }
+        if recognising { train() }
         if !paused { startSource() }
         keepRunning(preventingSleep: false)
         ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
@@ -129,6 +140,7 @@ final class AppModel {
         if value {
             if recording != nil { toggleRecording(label: "") }
             disarm()
+            activityGuess = nil
             source.stop()
             engine?.interrupt()
             buffer.removeAll()
@@ -191,6 +203,46 @@ final class AppModel {
         if action.kind != .nothing && action.kind != .displayOff { NSSound(named: "Tink")?.play() }
         withAnimation(.spring) { lastKnock = (count, Date(), outcome) }
         animateIcon()
+    }
+
+    /// Learns from the labelled recordings in the background.
+    func train() {
+        guard let engine, !training else { return }
+        training = true
+        Task {
+            let result = await Task.detached(priority: .userInitiated) {
+                ActivityClassifier.train(engine.recordedActivities())
+            }.value
+            withAnimation(.spring) {
+                report = result
+                training = false
+                if result.classifier == nil { activityGuess = nil }
+            }
+            engine.setClassifier(recognising ? result.classifier : nil)
+        }
+    }
+
+    func setRecognising(_ value: Bool) {
+        recognising = value
+        UserDefaults.standard.set(value, forKey: "recognising")
+        if value {
+            train()
+        } else {
+            engine?.setClassifier(nil)
+            withAnimation { activityGuess = nil }
+        }
+    }
+
+    /// For the Now tab and the panel: what the Mac seems to be doing.
+    var activityText: String? {
+        guard recognising, !paused, report?.classifier != nil, state != nil else { return nil }
+        guard let guess = activityGuess else { return "Activity: not sure" }
+        return "Looks like: \(guess.label)"
+    }
+
+    /// Recordings changed, so what was learned may be out of date.
+    private func relearn() {
+        if recognising { train() }
     }
 
     enum Surface { case window, panel }
@@ -327,6 +379,8 @@ final class AppModel {
     func deleteAllRecordings() {
         engine?.deleteAllRecordings()
         withAnimation(.spring) { refreshStorage() }
+        relearn()
+        relearn()
     }
 
     func total(_ wanted: MotionState) -> Double {
@@ -339,6 +393,7 @@ final class AppModel {
         if recording != nil {
             engine.stopRecording()
             withAnimation(.spring(duration: 0.4, bounce: 0.3)) { recording = nil }
+            relearn()
         } else {
             let new = engine.startRecording(label: label)
             withAnimation(.spring(duration: 0.4, bounce: 0.3)) { recording = new }

@@ -22,7 +22,17 @@ struct NowView: View {
                 .foregroundStyle(.secondary)
                 .contentTransition(.numericText())
                 .animation(.snappy, value: Int(model.now - model.since))
+                if let activity = model.activityText {
+                    Text(activity)
+                        .font(.system(size: 13, weight: .medium))
+                        .padding(.horizontal, 12).padding(.vertical, 5)
+                        .background(Theme.color(model.state).opacity(0.14), in: Capsule())
+                        .contentTransition(.numericText())
+                        .padding(.top, 4)
+                        .transition(.scale.combined(with: .opacity))
+                }
             }
+            .animation(.spring(duration: 0.4), value: model.activityText)
             .appear(1)
             Wave(title: "Vibration", unit: "g", digits: 4, value: \.accel, limit: model.thresholds.accel)
                 .appear(2)

@@ -14,6 +14,7 @@ public final class Engine: @unchecked Sendable {
     private let store: Store
     private var detector: Detector
     private var knocks: KnockDetector
+    private var tracker: ActivityTracker?
     private var segment: (id: Int64, state: MotionState, since: Double)?
     private var recording: ActiveRecording?
     private var calibration: (until: Double?, peakAccel: Double, peakGyro: Double)?
@@ -45,6 +46,23 @@ public final class Engine: @unchecked Sendable {
         }
     }
 
+    /// Called on the engine queue once a second while recognising; nil means unsure.
+    public var onActivity: (@Sendable (ActivityClassifier.Guess?) -> Void)?
+
+    public func setClassifier(_ classifier: ActivityClassifier?) {
+        queue.async { self.tracker = classifier.map { ActivityTracker(classifier: $0) } }
+    }
+
+    /// Finished recordings with their samples, at most ten minutes of each.
+    public func recordedActivities() -> [Activity.Recorded] {
+        let ids = queue.sync { store.recordings().filter { $0.end != nil && $0.id != recording?.id } }
+        // One recording at a time, so live samples are not held up for long.
+        return ids.map { item in
+            Activity.Recorded(recording: item.id, label: item.label,
+                              samples: queue.sync { store.samples(of: item.id, limit: 30_000) })
+        }
+    }
+
     public func add(_ sample: Sample) {
         queue.async { self.process(sample) }
     }
@@ -54,6 +72,7 @@ public final class Engine: @unchecked Sendable {
         queue.async {
             self.detector.reset()
             self.knocks.reset()
+            self.tracker?.reset()
             self.segment = nil
             self.calibration = nil
             self.flush()
@@ -63,6 +82,7 @@ public final class Engine: @unchecked Sendable {
     private func process(_ sample: Sample) {
         if let recording { store.add(sample, to: recording.id) }
         if let count = knocks.add(t: sample.t, jolt: sample.jolt) { onKnock?(count) }
+        if let news = tracker?.add(sample) { onActivity?(news) }
         if let reading = detector.add(sample) {
             if let current = segment, current.state == reading.state, current.since == reading.since {
                 store.extendSegment(current.id, to: reading.t)

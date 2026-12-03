@@ -157,4 +157,57 @@ final class MotionCoreTests: XCTestCase {
         XCTAssertEqual(days[1].measuredByHour[0], 900)
         XCTAssertEqual(days[1].measuredByHour[1], 400)
     }
+
+    /// Synthetic activities that differ in strength and rhythm.
+    private func recorded(_ id: Int64, _ label: String, strength: Double, hertz: Double) -> Activity.Recorded {
+        var generator = SeededGenerator(state: UInt64(id) &* 977)
+        let samples = (0..<2500).map { i in
+            let t = Double(id) * 1000 + Double(i) * 0.02
+            let wave = strength * sin(2 * .pi * hertz * t)
+            func noise() -> Double { Double.random(in: -strength...strength, using: &generator) * 0.3 }
+            return Sample(t: t, ax: wave + noise(), ay: noise(), az: -1 + noise(),
+                          gx: noise() * 100, gy: noise() * 100, gz: noise() * 100)
+        }
+        return Activity.Recorded(recording: id, label: label, samples: samples)
+    }
+
+    func testActivityClassifierLearnsFromRecordings() throws {
+        let report = ActivityClassifier.train([
+            recorded(1, "Typing", strength: 0.01, hertz: 6), recorded(2, "typing ", strength: 0.011, hertz: 6),
+            recorded(3, "Carrying", strength: 0.12, hertz: 1.8), recorded(4, "Carrying", strength: 0.11, hertz: 1.8),
+            recorded(5, "Untitled", strength: 0.5, hertz: 1),
+        ])
+        let classifier = try XCTUnwrap(report.classifier)
+        XCTAssertEqual(classifier.labels.count, 2)
+        XCTAssertGreaterThan(try XCTUnwrap(report.accuracy), 0.9)
+        var tracker = ActivityTracker(classifier: classifier)
+        var last: ActivityClassifier.Guess?
+        for sample in recorded(9, "x", strength: 0.115, hertz: 1.8).samples {
+            if let news = tracker.add(sample) { last = news }
+        }
+        XCTAssertEqual(last?.label, "Carrying")
+        let unlike = recorded(10, "x", strength: 8, hertz: 20).samples.prefix(100)
+        XCTAssertNil(classifier.classify(Activity.features(Array(unlike))), "nothing like the training data")
+    }
+
+    func testActivityNeedsTwoLabelsAndSecondRecordingsForAccuracy() {
+        let one = ActivityClassifier.train([recorded(1, "Typing", strength: 0.01, hertz: 6)])
+        XCTAssertNil(one.classifier)
+        XCTAssertEqual(one.collected.map(\.label), ["Typing"])
+        let two = ActivityClassifier.train([recorded(1, "Typing", strength: 0.01, hertz: 6),
+                                            recorded(2, "Carrying", strength: 0.1, hertz: 2)])
+        XCTAssertNotNil(two.classifier)
+        XCTAssertNil(two.accuracy)
+    }
+}
+
+private struct SeededGenerator: RandomNumberGenerator {
+    var state: UInt64
+    mutating func next() -> UInt64 {
+        state = state &+ 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    }
 }
