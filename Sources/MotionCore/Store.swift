@@ -20,10 +20,12 @@ public struct Recording: Identifiable, Equatable, Sendable {
 /// SQLite storage. Not thread safe: use it from one queue.
 public final class Store {
     private var db: OpaquePointer?
+    private let path: String
     private var statements: [String: OpaquePointer] = [:]
     private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
     public init?(path: String) {
+        self.path = path
         if path != ":memory:" {
             try? FileManager.default.createDirectory(
                 atPath: (path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
@@ -106,6 +108,33 @@ public final class Store {
     public func segmentsCSV() -> String {
         let rows = segments(since: 0).map { "\($0.state.rawValue),\($0.start),\($0.end)" }
         return (["state,start,end"] + rows).joined(separator: "\n") + "\n"
+    }
+
+    /// Bytes used on disk, including the write-ahead log.
+    public func diskUsage() -> Int64 {
+        ["", "-wal"].reduce(0) { total, suffix in
+            let attributes = try? FileManager.default.attributesOfItem(atPath: path + suffix)
+            return total + ((attributes?[.size] as? Int64) ?? 0)
+        }
+    }
+
+    public func countSegments(endingBefore t: Double) -> Int {
+        query("SELECT COUNT(*) FROM segments WHERE end < ?", t) { Int(sqlite3_column_int64($0, 0)) }.first ?? 0
+    }
+
+    public func deleteSegments(endingBefore t: Double) {
+        run("DELETE FROM segments WHERE end < ?", t)
+    }
+
+    /// Deletes every recording except the one still being written.
+    public func deleteRecordings(keeping active: Int64?) {
+        run("DELETE FROM samples WHERE session != ?", active ?? -1)
+        run("DELETE FROM sessions WHERE id != ?", active ?? -1)
+    }
+
+    /// Returns freed space to the disk. Must not be called inside a transaction.
+    public func compact() {
+        sqlite3_exec(db, "VACUUM; PRAGMA wal_checkpoint(TRUNCATE);", nil, nil, nil)
     }
 
     public func setting(_ key: String) -> Double? {

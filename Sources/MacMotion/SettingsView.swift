@@ -60,7 +60,8 @@ struct SettingsView: View {
             Text("Lower limits react to smaller movements.")
                 .font(.system(size: 11)).foregroundStyle(.secondary)
 
-            AboutCard().appear(4)
+            DataCard().appear(4)
+            AboutCard().appear(5)
             }
             .padding(.vertical, 2)
         }

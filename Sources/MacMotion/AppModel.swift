@@ -22,6 +22,8 @@ final class AppModel {
     private(set) var history: [Point] = []
     private(set) var segments: [Segment] = []
     private(set) var recordings: [Recording] = []
+    private(set) var diskUsage: Int64 = 0
+    private(set) var retentionDays = 0
     private(set) var recording: ActiveRecording?
     private(set) var thresholds = Thresholds()
     private(set) var calibratingUntil: Date?
@@ -50,6 +52,7 @@ final class AppModel {
     @ObservationIgnored private var monitor = GuardMonitor()
     @ObservationIgnored private let alarm = Alarm()
     @ObservationIgnored private var iconTask: Task<Void, Never>?
+    @ObservationIgnored private var lastCleanup = 0.0
     private var engine: Engine?
     private let source: SampleSource
     private var lastReading = Date.distantPast
@@ -70,6 +73,10 @@ final class AppModel {
         let engine = Engine(store: store)
         self.engine = engine
         thresholds = engine.thresholds
+        retentionDays = engine.retentionDays
+        engine.applyRetention()
+        recordings = engine.recordings()
+        diskUsage = engine.diskUsage()
         engine.onReading = { [weak self] reading in Task { @MainActor in self?.receive(reading) } }
         engine.onThresholds = { [weak self] value in
             Task { @MainActor in
@@ -242,7 +249,40 @@ final class AppModel {
         guard let engine else { return }
         let midnight = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
         segments = engine.segments(since: midnight)
+        // Counting samples gets slow with large recordings, so only do it while one is growing.
+        if recording != nil { recordings = engine.recordings() }
+        // Old history is removed once a day while the app stays open.
+        if midnight != lastCleanup {
+            if lastCleanup != 0 { engine.applyRetention() }
+            lastCleanup = midnight
+        }
+    }
+
+    func refreshStorage() {
+        guard let engine else { return }
         recordings = engine.recordings()
+        diskUsage = engine.diskUsage()
+    }
+
+    /// Number of periods a shorter retention setting would delete right away.
+    func periodsRemoved(byKeeping days: Int) -> Int { engine?.periods(olderThanDays: days) ?? 0 }
+
+    func setRetention(days: Int) {
+        engine?.setRetention(days: days)
+        retentionDays = days
+        refreshStorage()
+        reload()
+    }
+
+    func deleteHistory() {
+        engine?.deleteHistory()
+        refreshStorage()
+        withAnimation(.spring) { reload() }
+    }
+
+    func deleteAllRecordings() {
+        engine?.deleteAllRecordings()
+        withAnimation(.spring) { refreshStorage() }
     }
 
     func total(_ wanted: MotionState) -> Double {
@@ -259,12 +299,15 @@ final class AppModel {
             let new = engine.startRecording(label: label)
             withAnimation(.spring(duration: 0.4, bounce: 0.3)) { recording = new }
         }
-        withAnimation(.spring) { reload() }
+        withAnimation(.spring) {
+            reload()
+            refreshStorage()
+        }
     }
 
     func delete(_ item: Recording) {
         engine?.deleteRecording(item.id)
-        withAnimation(.spring) { reload() }
+        withAnimation(.spring) { refreshStorage() }
     }
 
     func setThresholds(_ value: Thresholds) {

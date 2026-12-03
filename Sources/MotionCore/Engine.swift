@@ -132,6 +132,58 @@ public final class Engine: @unchecked Sendable {
         }
     }
 
+    // MARK: Storage
+
+    public func diskUsage() -> Int64 { queue.sync { store.diskUsage() } }
+
+    /// Days of still/moving history to keep. Zero keeps everything.
+    public var retentionDays: Int { queue.sync { Int(store.setting("retentionDays") ?? 0) } }
+
+    public func periods(olderThanDays days: Int, now: Double = Date().timeIntervalSince1970) -> Int {
+        days > 0 ? queue.sync { store.countSegments(endingBefore: now - Double(days) * 86400) } : 0
+    }
+
+    public func setRetention(days: Int) {
+        queue.sync {
+            store.set("retentionDays", Double(days))
+            flush()
+        }
+        applyRetention()
+    }
+
+    public func applyRetention(now: Double = Date().timeIntervalSince1970) {
+        let days = retentionDays
+        guard days > 0 else { return }
+        queue.sync { prune(before: now - Double(days) * 86400) }
+    }
+
+    public func deleteHistory() {
+        queue.sync {
+            segment = nil
+            detector.reset()
+            prune(before: .greatestFiniteMagnitude)
+        }
+    }
+
+    public func deleteAllRecordings() {
+        queue.sync {
+            store.deleteRecordings(keeping: recording?.id)
+            reclaim()
+        }
+    }
+
+    private func prune(before t: Double) {
+        guard store.countSegments(endingBefore: t) > 0 else { return }
+        store.deleteSegments(endingBefore: t)
+        reclaim()
+    }
+
+    private func reclaim() {
+        store.commit()
+        store.compact()
+        store.begin()
+    }
+
     public func shutdown() {
         stopRecording()
         queue.sync { store.commit() }

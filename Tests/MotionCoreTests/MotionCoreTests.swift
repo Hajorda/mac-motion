@@ -92,4 +92,29 @@ final class MotionCoreTests: XCTestCase {
         }
         XCTAssertGreaterThan(alarms(&monitor, tilted), 0)
     }
+
+    func testRetentionRemovesOnlyOldHistory() throws {
+        let store = try XCTUnwrap(Store(path: ":memory:"))
+        let old = store.addSegment(.still, at: 1000)
+        store.extendSegment(old, to: 2000)
+        let recent = store.addSegment(.moving, at: 10 * 86400)
+        store.extendSegment(recent, to: 10 * 86400 + 60)
+        let engine = Engine(store: store)
+        engine.applyRetention(now: 11 * 86400)
+        XCTAssertEqual(engine.segments(since: 0).count, 2, "keeping forever deletes nothing")
+        XCTAssertEqual(engine.periods(olderThanDays: 5, now: 11 * 86400), 1)
+        engine.setRetention(days: 100_000)
+        XCTAssertEqual(engine.segments(since: 0).count, 2)
+        engine.setRetention(days: 5)
+        XCTAssertEqual(engine.segments(since: 0).count, 0, "both are older than 5 days before the real now")
+    }
+
+    func testDeletingAllRecordingsKeepsTheActiveOne() throws {
+        let engine = Engine(store: try XCTUnwrap(Store(path: ":memory:")))
+        _ = engine.startRecording(label: "a")
+        engine.stopRecording()
+        let active = engine.startRecording(label: "b")
+        engine.deleteAllRecordings()
+        XCTAssertEqual(engine.recordings().map(\.id), [active.id])
+    }
 }
