@@ -117,7 +117,7 @@ struct HistoryView: View {
                 }
             }
             .font(.system(size: 10)).foregroundStyle(.secondary)
-            Text("Rows are days, newest at the bottom. Green: still. Blue: moving, darker when more. Blank: not measured.")
+            Text("Rows are days, newest at the bottom. Green: still. Blue: moving, stronger when more. Blank: not measured.")
                 .font(.system(size: 10)).foregroundStyle(.secondary)
         }
         .card()

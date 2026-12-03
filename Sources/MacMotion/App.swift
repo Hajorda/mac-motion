@@ -84,7 +84,11 @@ enum SensorCheck {
         guard !samples.isEmpty else { print("Sensor opened but sent nothing."); return 1 }
         let n = Double(samples.count)
         let gravity = samples.reduce(0) { $0 + ($1.ax * $1.ax + $1.ay * $1.ay + $1.az * $1.az).squareRoot() } / n
+        let jolts = samples.dropFirst(10).map(\.jolt).sorted()
         print(String(format: "samples %d in 3 s, mean |acceleration| %.3f g", samples.count, gravity))
+        if !jolts.isEmpty {
+            print(String(format: "jolt: median %.4f g, largest %.4f g", jolts[jolts.count / 2], jolts[jolts.count - 1]))
+        }
         return 0
     }
 }
