@@ -140,4 +140,21 @@ final class MotionCoreTests: XCTestCase {
         XCTAssertEqual(knockPatterns(at: (0..<30).map { 2 + Double($0) * 0.02 }), [], "one long shake")
         XCTAssertEqual(knockPatterns(at: [2.0, 3.2]), [], "too far apart")
     }
+
+    func testHistorySplitsAcrossMidnightAndHours() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        let midnight = 20_000.0 * 86400
+        let segments = [
+            Segment(id: 1, state: .moving, start: midnight - 600, end: midnight + 300),
+            Segment(id: 2, state: .still, start: midnight + 3000, end: midnight + 4000),
+        ]
+        let days = History.summaries(segments, days: 2, now: Date(timeIntervalSince1970: midnight + 7200),
+                                     calendar: calendar)
+        XCTAssertEqual(days.map(\.moving), [600, 300])
+        XCTAssertEqual(days.map(\.still), [0, 1000])
+        XCTAssertEqual(days[0].movingByHour[23], 600)
+        XCTAssertEqual(days[1].measuredByHour[0], 900)
+        XCTAssertEqual(days[1].measuredByHour[1], 400)
+    }
 }

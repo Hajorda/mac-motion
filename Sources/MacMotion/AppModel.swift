@@ -296,6 +296,12 @@ final class AppModel {
         }
     }
 
+    func history(days: Int) -> [DaySummary] {
+        guard let engine else { return [] }
+        let from = Calendar.current.date(byAdding: .day, value: -days, to: Date()) ?? .distantPast
+        return History.summaries(engine.segments(since: from.timeIntervalSince1970), days: days, now: Date())
+    }
+
     func refreshStorage() {
         guard let engine else { return }
         recordings = engine.recordings()

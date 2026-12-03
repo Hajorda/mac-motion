@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum Tab: String, CaseIterable {
-    case now = "Now", today = "Today", record = "Record", settings = "Settings"
+    case now = "Now", today = "Today", history = "History", record = "Record", settings = "Settings"
 }
 
 struct RootView: View {
@@ -33,6 +33,7 @@ struct RootView: View {
                 switch tab {
                 case .now: NowView()
                 case .today: TodayView()
+                case .history: HistoryView()
                 case .record: RecordView()
                 case .settings: SettingsView()
                 }
