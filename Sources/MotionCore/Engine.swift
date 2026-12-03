@@ -13,6 +13,7 @@ public final class Engine: @unchecked Sendable {
     private let queue = DispatchQueue(label: "motion-engine")
     private let store: Store
     private var detector: Detector
+    private var knocks: KnockDetector
     private var segment: (id: Int64, state: MotionState, since: Double)?
     private var recording: ActiveRecording?
     private var calibration: (until: Double?, peakAccel: Double, peakGyro: Double)?
@@ -28,7 +29,20 @@ public final class Engine: @unchecked Sendable {
         let defaults = Thresholds()
         detector = Detector(thresholds: Thresholds(accel: store.setting("accel") ?? defaults.accel,
                                                    gyro: store.setting("gyro") ?? defaults.gyro))
+        knocks = KnockDetector(threshold: store.setting("knock") ?? KnockDetector().threshold)
         store.begin()
+    }
+
+    /// Called on the engine queue with 2 or 3 when a double or triple knock is recognised.
+    public var onKnock: (@Sendable (Int) -> Void)?
+
+    public var knockThreshold: Double { queue.sync { knocks.threshold } }
+
+    public func setKnockThreshold(_ value: Double) {
+        queue.async {
+            self.knocks.threshold = min(max(value, 0.008), 0.3)
+            self.store.set("knock", self.knocks.threshold)
+        }
     }
 
     public func add(_ sample: Sample) {
@@ -39,6 +53,7 @@ public final class Engine: @unchecked Sendable {
     public func interrupt() {
         queue.async {
             self.detector.reset()
+            self.knocks.reset()
             self.segment = nil
             self.calibration = nil
             self.flush()
@@ -47,6 +62,7 @@ public final class Engine: @unchecked Sendable {
 
     private func process(_ sample: Sample) {
         if let recording { store.add(sample, to: recording.id) }
+        if let count = knocks.add(t: sample.t, jolt: sample.jolt) { onKnock?(count) }
         if let reading = detector.add(sample) {
             if let current = segment, current.state == reading.state, current.since == reading.since {
                 store.extendSegment(current.id, to: reading.t)

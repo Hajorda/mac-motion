@@ -117,4 +117,27 @@ final class MotionCoreTests: XCTestCase {
         engine.deleteAllRecordings()
         XCTAssertEqual(engine.recordings().map(\.id), [active.id])
     }
+
+    /// Feeds 6 s of samples at 50 Hz with short jolts at the given times.
+    private func knockPatterns(at times: [Double], rumble: Double = 0.001) -> [Int] {
+        var detector = KnockDetector()
+        return (0..<300).compactMap { i in
+            let t = Double(i) * 0.02
+            let hit = times.contains { t >= $0 - 0.001 && t < $0 + 0.019 }
+            return detector.add(t: t, jolt: hit ? 0.1 : rumble)
+        }
+    }
+
+    func testDoubleAndTripleKnock() {
+        XCTAssertEqual(knockPatterns(at: [2.0, 2.3]), [2])
+        XCTAssertEqual(knockPatterns(at: [2.0, 2.3, 2.6]), [3])
+    }
+
+    func testSingleKnockTypingAndShakingAreIgnored() {
+        XCTAssertEqual(knockPatterns(at: [2.0]), [])
+        XCTAssertEqual(knockPatterns(at: [1, 1.2, 1.36, 1.6, 1.8, 2.1, 2.3, 2.5]), [], "typing")
+        XCTAssertEqual(knockPatterns(at: [2.0, 2.3], rumble: 0.02), [], "knocks inside rumble")
+        XCTAssertEqual(knockPatterns(at: (0..<30).map { 2 + Double($0) * 0.02 }), [], "one long shake")
+        XCTAssertEqual(knockPatterns(at: [2.0, 3.2]), [], "too far apart")
+    }
 }

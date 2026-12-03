@@ -37,6 +37,18 @@ final class AppModel {
     /// Non-nil while the menu bar icon plays its short transition.
     private(set) var iconFrame: Int?
     private(set) var tab = Tab(rawValue: UserDefaults.standard.string(forKey: "tab") ?? "") ?? .now
+    var knocksEnabled = UserDefaults.standard.bool(forKey: "knocks") {
+        didSet { UserDefaults.standard.set(knocksEnabled, forKey: "knocks") }
+    }
+    var doubleKnock = KnockAction.load("doubleKnock") {
+        didSet { doubleKnock.save("doubleKnock") }
+    }
+    var tripleKnock = KnockAction.load("tripleKnock") {
+        didSet { tripleKnock.save("tripleKnock") }
+    }
+    private(set) var knockThreshold = KnockDetector().threshold
+    /// The latest recognised knock, shown in Settings so the sensitivity can be tried out.
+    private(set) var lastKnock: (count: Int, at: Date, outcome: String)?
     var showsMenuTime = UserDefaults.standard.bool(forKey: "menuTime") {
         didSet {
             UserDefaults.standard.set(showsMenuTime, forKey: "menuTime")
@@ -53,6 +65,7 @@ final class AppModel {
     @ObservationIgnored private let alarm = Alarm()
     @ObservationIgnored private var iconTask: Task<Void, Never>?
     @ObservationIgnored private var lastCleanup = 0.0
+    @ObservationIgnored private var lastAction = Date.distantPast
     private var engine: Engine?
     private let source: SampleSource
     private var lastReading = Date.distantPast
@@ -84,6 +97,8 @@ final class AppModel {
                 self?.calibratingUntil = nil
             }
         }
+        knockThreshold = engine.knockThreshold
+        engine.onKnock = { [weak self] count in Task { @MainActor in self?.knocked(count) } }
         if !paused { startSource() }
         keepRunning(preventingSleep: false)
         ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
@@ -153,6 +168,29 @@ final class AppModel {
     func show(_ item: Tab) {
         withAnimation(.spring(duration: 0.4, bounce: 0.25)) { tab = item }
         UserDefaults.standard.set(item.rawValue, forKey: "tab")
+    }
+
+    func setKnockThreshold(_ value: Double) {
+        knockThreshold = value
+        engine?.setKnockThreshold(value)
+    }
+
+    private func knocked(_ count: Int) {
+        // Knocking is ignored while guarding, and just after an action whose own sound shakes the Mac.
+        guard knocksEnabled, !paused, guardPhase == .off, Date().timeIntervalSince(lastAction) > 1.5 else { return }
+        lastAction = Date()
+        let action = count == 2 ? doubleKnock : tripleKnock
+        var outcome = action.title
+        switch action.kind {
+        case .nothing: break
+        case .record: toggleRecording(label: "Knock recording")
+        case .mute: if !SystemActions.toggleMute() { outcome = "This output cannot be muted" }
+        case .displayOff: SystemActions.sleepDisplay()
+        case .shortcut: SystemActions.run(shortcut: action.shortcut)
+        }
+        if action.kind != .nothing && action.kind != .displayOff { NSSound(named: "Tink")?.play() }
+        withAnimation(.spring) { lastKnock = (count, Date(), outcome) }
+        animateIcon()
     }
 
     enum Surface { case window, panel }

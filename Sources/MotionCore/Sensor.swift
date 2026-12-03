@@ -7,11 +7,15 @@ public struct Sample: Sendable {
     public var t: Double
     public var ax, ay, az: Double
     public var gx, gy, gz: Double
+    /// Sharpest deviation from the recent average acceleration within this sample, in g.
+    public var jolt: Double
 
-    public init(t: Double, ax: Double, ay: Double, az: Double, gx: Double, gy: Double, gz: Double) {
+    public init(t: Double, ax: Double, ay: Double, az: Double, gx: Double, gy: Double, gz: Double,
+                jolt: Double = 0) {
         self.t = t
         self.ax = ax; self.ay = ay; self.az = az
         self.gx = gx; self.gy = gy; self.gz = gz
+        self.jolt = jolt
     }
 }
 
@@ -36,9 +40,29 @@ public final class MotionSensor: SampleSource, @unchecked Sendable {
     private final class Channel {
         var sum = (x: 0.0, y: 0.0, z: 0.0)
         var count = 0
+        private var baseline: (x: Double, y: Double, z: Double)?
+        private var peak = 0.0
         let buffer = UnsafeMutablePointer<UInt8>.allocate(capacity: 4096)
         var device: IOHIDDevice?
         deinit { buffer.deallocate() }
+
+        /// Looks at every report, because averaging would flatten a short knock.
+        func add(_ x: Double, _ y: Double, _ z: Double) {
+            sum.x += x
+            sum.y += y
+            sum.z += z
+            count += 1
+            var base = baseline ?? (x, y, z)
+            let dx = x - base.x, dy = y - base.y, dz = z - base.z
+            peak = max(peak, (dx * dx + dy * dy + dz * dz).squareRoot())
+            base = (base.x + dx * 0.05, base.y + dy * 0.05, base.z + dz * 0.05)
+            baseline = base
+        }
+
+        func takeJolt() -> Double {
+            defer { peak = 0 }
+            return peak
+        }
 
         func take() -> (x: Double, y: Double, z: Double)? {
             guard count > 0 else { return nil }
@@ -84,7 +108,7 @@ public final class MotionSensor: SampleSource, @unchecked Sendable {
                     if let a = accel.take() {
                         lastData = Date()
                         handler(Sample(t: lastData.timeIntervalSince1970, ax: a.x, ay: a.y, az: a.z,
-                                       gx: rotation.x, gy: rotation.y, gz: rotation.z))
+                                       gx: rotation.x, gy: rotation.y, gz: rotation.z, jolt: accel.takeJolt()))
                     } else if Date().timeIntervalSince(lastData) > 2 {
                         // Sleep or another program can switch the sensor off.
                         Self.configure(on: true)
@@ -130,10 +154,7 @@ public final class MotionSensor: SampleSource, @unchecked Sendable {
                     let raw = UnsafeRawPointer(report).loadUnaligned(fromByteOffset: offset, as: Int32.self)
                     return Double(Int32(littleEndian: raw)) / 65536.0
                 }
-                channel.sum.x += axis(6)
-                channel.sum.y += axis(10)
-                channel.sum.z += axis(14)
-                channel.count += 1
+                channel.add(axis(6), axis(10), axis(14))
             }, context)
             IOHIDDeviceScheduleWithRunLoop(device, CFRunLoopGetCurrent(), CFRunLoopMode.defaultMode.rawValue)
             channel.device = device
@@ -191,9 +212,13 @@ public final class DemoSensor: SampleSource, @unchecked Sendable {
             let moving = elapsed.truncatingRemainder(dividingBy: 16) >= 9
             let a = moving ? 0.045 : 0.0012, g = moving ? 7.0 : 0.12
             func noise(_ s: Double) -> Double { Double.random(in: -s...s) * 1.7 }
+            // A double knock during each quiet phase.
+            let phase = elapsed.truncatingRemainder(dividingBy: 16)
+            let knock = [4.0, 4.3].contains { phase >= $0 && phase < $0 + 0.02 }
             handler(Sample(t: now.timeIntervalSince1970,
                            ax: 0.06 * sin(elapsed / 12) + noise(a), ay: 0.04 * cos(elapsed / 15) + noise(a),
-                           az: -0.99 + noise(a), gx: noise(g), gy: noise(g), gz: noise(g)))
+                           az: -0.99 + noise(a), gx: noise(g), gy: noise(g), gz: noise(g),
+                           jolt: knock ? 0.08 : moving ? a * 1.5 : a))
         }
         timer.resume()
         self.timer = timer
