@@ -1,86 +1,121 @@
+<div align="center">
+
+<img src="docs/icon.png" width="128" alt="Mac Motion icon">
+
 # Mac Motion
 
-Built by hajorda.
+**Your MacBook can feel movement. This menu bar app shows you what it feels.**
 
-A small macOS app that uses the motion sensor inside an Apple Silicon MacBook to tell whether the Mac is
-still or moving, shows it live, and records the data.
+[![CI](https://github.com/Hajorda/mac-motion/actions/workflows/ci.yml/badge.svg)](https://github.com/Hajorda/mac-motion/actions/workflows/ci.yml)
+![macOS 14+](https://img.shields.io/badge/macOS-14%2B-black?logo=apple)
+![Swift](https://img.shields.io/badge/Swift-SwiftUI-F05138?logo=swift&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## Build and run
+<img src="docs/screenshots/now.jpg" width="620" alt="The Now tab: an animated shape rippling while the Mac moves, above live vibration and rotation charts">
+
+</div>
+
+Mac Motion reads the motion sensor inside Apple Silicon MacBooks, tells whether the Mac is still or
+moving, and turns that into charts, shortcuts and a little guard dog. No admin password, no account,
+and your data stays on your Mac.
+
+## Features
+
+| | |
+|---|---|
+| 🟢 **Live motion** | Still or moving, tilt, and 60 seconds of vibration and rotation, with a shape that breathes and ripples |
+| 📊 **Today and history** | Timeline, totals, 7 and 30 day charts and an hour-by-hour map |
+| ✊ **Knock shortcuts** | Double or triple knock to record, mute, turn the display off or run a Shortcut |
+| 🧠 **Activity recognition** | Learns typing, lap or carrying from your own labelled recordings, on device |
+| 🛡️ **Guard mode** | Sounds an alarm when your Mac is lifted, tilted or shaken |
+| ⏺️ **Recorder** | Labelled raw data at about 50 samples per second, exported as CSV |
+| 🧹 **Data control** | Storage use, history retention and one-click deletion |
+| 📌 **Menu bar** | A compact panel with pause, record, guard and launch at login |
+
+## Screenshots
+
+The screenshots use the built-in demo mode, with made-up data.
+
+| Today | History |
+|---|---|
+| <img src="docs/screenshots/today.jpg" alt="Today tab with totals, a timeline and the latest periods"> | <img src="docs/screenshots/history.jpg" alt="History tab with hours per day and an hourly movement map"> |
+| **Record and recognise** | **Menu bar panel** |
+| <img src="docs/screenshots/record.jpg" alt="Record tab with activity presets, training progress and recordings"> | <div align="center"><img src="docs/screenshots/panel.jpg" width="290" alt="Menu bar panel with live state, today's totals, record, pause and guard"></div> |
+
+## Install
+
+You need an Apple Silicon MacBook with a motion sensor, macOS 14 or newer, and Xcode or its command line
+tools. It has been tried on one machine: a MacBook Air M4 with macOS 26.
 
 ```sh
-sh scripts/build-app.sh
-open "dist/Mac Motion.app"
+git clone https://github.com/Hajorda/mac-motion.git
+cd mac-motion
+sh scripts/build-app.sh --install
+open "/Applications/Mac Motion.app"
 ```
 
-No admin password is needed (tested on a MacBook Air M4, macOS 26.0.1).
+`--install` replaces any earlier copy in Applications. Leave it out to build into `dist/` only.
+
+Does your Mac have a usable sensor? This reads it for three seconds:
 
 ```sh
-swift test                                          # unit tests
-"dist/Mac Motion.app/Contents/MacOS/MacMotion" --check   # read the sensor for 3 s
-open "dist/Mac Motion.app" --args --demo            # fake data, separate database
+"dist/Mac Motion.app/Contents/MacOS/MacMotion" --check
+```
+
+No MacBook sensor? Try the interface with fake data:
+
+```sh
+open "dist/Mac Motion.app" --args --demo
 ```
 
 ## Using it
 
-| Tab | What it does |
-|---|---|
-| Now | Live state, tilt, vibration and rotation over the last 60 s |
-| Today | Still and moving totals, timeline, CSV export |
-| History | Hours per day for 7 or 30 days, and an hour-by-hour map of movement |
-| Record | Save labelled raw samples (about 50 per second), export or delete them; activity recognition |
-| Settings | Launch at login, menu bar time, sensitivity, calibration, knock shortcuts, data cleanup, About |
+**Tabs** (⌘1 to ⌘5): Now, Today, History, Record, Settings. Closing the window keeps measuring from the
+menu bar.
 
-⌘1–⌘5 switch tabs. Closing the window keeps measuring from the menu bar; quit from the panel or with ⌘Q.
+**Calibrate first.** In Settings, put the Mac on a table and start calibration.
 
-## Knock shortcuts
+**Knock shortcuts** are off by default. Knock two or three times beside the trackpad, then pause. Patterns
+need quiet around them so that typing is ignored; adjust the strength if it misses or misfires.
 
-Off by default. Knock two or three times beside the trackpad, then pause. A knock can start or stop a
-recording, mute the sound, turn the display off or run one of your Shortcuts. Patterns need quiet around
-them, so that typing is ignored; adjust the strength in Settings if it misses or misfires.
+**Activity recognition** needs at least two labelled activities, 30 seconds each at the very least; a few
+minutes is better. Record each twice to see an accuracy figure, measured on recordings held back from
+learning. It compares two-second windows with your own recordings (nearest neighbours).
 
-## Activity recognition
+**Guard mode** is not theft protection: anyone at the Mac can disarm it, a muted Mac stays silent, and
+nothing is detected while the Mac sleeps, for example with the lid closed.
 
-Record at least two activities with labels (30 seconds each at the very least, a few minutes is better)
-and turn recognition on in the Record tab. It compares two-second windows with your own recordings
-(nearest neighbours), entirely on the Mac. Accuracy is shown once each activity has two recordings,
-and is measured on recordings that were held back from learning.
+## How it works
 
-## Data
-
-Still/moving history is kept forever unless you choose a shorter time in Settings. Recordings stay until
-you delete them.
-
-## Development
-
-```sh
-swift test
+```
+IMU (about 200 Hz) → 50 Hz samples → Detector ─→ still / moving ─→ SQLite
+                                   ├→ KnockDetector ─→ shortcuts
+                                   ├→ Activity classifier ─→ "Looks like: typing"
+                                   └→ GuardMonitor ─→ alarm
 ```
 
-Sensor, detection, storage and learning live in `MotionCore`, which has no interface code and is
-covered by tests.
+| Folder | Contents |
+|---|---|
+| `Sources/MotionCore` | Sensor, detection, storage and learning, with no interface code |
+| `Sources/MacMotion` | SwiftUI app and menu bar panel |
+| `Tests` | Unit tests: `swift test` |
+| `scripts` | App bundle and icon |
 
-## Menu bar
+## Privacy
 
-Click the icon for a panel with the live state, today's totals, **Record**, **Pause**, **Guard** and a gear that opens Settings.
-The icon shows still, moving, paused, recording (red) and guard (shield).
-
-- **Pause** switches the sensor off and ends any recording or guard.
-- **Guard** arms after 5 seconds. Lifting or tilting the Mac, or shaking it for more than about a second,
-  plays a sound and posts a notification until you disarm it. It is not theft protection: anyone can
-  disarm it, a muted Mac stays silent, and nothing happens while the Mac sleeps (for example with the lid closed).
-- **Launch at login** works best with the app in Applications: `sh scripts/build-app.sh --install`
-
-Data lives in `~/Library/Application Support/MacMotion/`.
-
-## Layout
-
-- `Sources/MotionCore` – sensor reader, detector, SQLite storage
-- `Sources/MacMotion` – SwiftUI interface
-- `scripts` – app bundle and icon
+Everything is stored in `~/Library/Application Support/MacMotion/`. The app sends nothing anywhere.
+History is kept until you delete it or choose a shorter retention; recordings stay until you delete them.
 
 ## Limits
 
-The sensor interface is not documented by Apple, so a macOS update can break it, and the app is not
-suitable for the App Store. The report layout follows
+Apple does not document this sensor interface, so a macOS update can break it, and the app is not suitable
+for the App Store. Knock and activity detection depend on your desk and habits and may need tuning.
+
+## Credits
+
+Built by **hajorda**. The sensor report layout follows the research in
 [olvvier/apple-silicon-accelerometer](https://github.com/olvvier/apple-silicon-accelerometer).
-Nothing is measured while the Mac sleeps.
+
+## License
+
+[MIT](LICENSE)
