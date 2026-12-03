@@ -1,0 +1,309 @@
+import AppKit
+import MotionCore
+import Observation
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct Point: Identifiable {
+    let id: Double
+    let accel: Double
+    let gyro: Double
+}
+
+@MainActor
+@Observable
+final class AppModel {
+    let demo: Bool
+    private(set) var state: MotionState?
+    private(set) var since = 0.0
+    private(set) var now = Date().timeIntervalSince1970
+    private(set) var tilt = 0.0
+    private(set) var lean = CGSize.zero
+    private(set) var history: [Point] = []
+    private(set) var segments: [Segment] = []
+    private(set) var recordings: [Recording] = []
+    private(set) var recording: ActiveRecording?
+    private(set) var thresholds = Thresholds()
+    private(set) var calibratingUntil: Date?
+    private(set) var problem: String?
+    /// False while the surface cannot be seen, so animations can pause.
+    private(set) var windowVisible = false
+    private(set) var panelVisible = false
+    private(set) var paused = UserDefaults.standard.bool(forKey: "paused")
+    private(set) var guardPhase = GuardPhase.off
+    private(set) var menuText = ""
+    /// Non-nil while the menu bar icon plays its short transition.
+    private(set) var iconFrame: Int?
+    private(set) var tab = Tab(rawValue: UserDefaults.standard.string(forKey: "tab") ?? "") ?? .now
+    var showsMenuTime = UserDefaults.standard.bool(forKey: "menuTime") {
+        didSet {
+            UserDefaults.standard.set(showsMenuTime, forKey: "menuTime")
+            updateMenuText()
+        }
+    }
+    /// 0 when perfectly calm, 1 when shaking hard. Drives the animation.
+    private(set) var intensity = 0.0
+
+    static let historySeconds = 60.0
+
+    @ObservationIgnored private var buffer: [Point] = []
+    @ObservationIgnored private var monitor = GuardMonitor()
+    @ObservationIgnored private let alarm = Alarm()
+    @ObservationIgnored private var iconTask: Task<Void, Never>?
+    private var engine: Engine?
+    private let source: SampleSource
+    private var lastReading = Date.distantPast
+    private var ticker: Timer?
+    private var activity: NSObjectProtocol?
+
+    init(demo: Bool) {
+        self.demo = demo
+        source = demo ? DemoSensor() : MotionSensor()
+    }
+
+    func start() {
+        let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("MacMotion")
+        // Demo data is kept apart so it never mixes with real measurements.
+        let path = folder.appendingPathComponent(demo ? "demo.db" : "motion.db").path
+        guard let store = Store(path: path) else { problem = "Could not open the database."; return }
+        let engine = Engine(store: store)
+        self.engine = engine
+        thresholds = engine.thresholds
+        engine.onReading = { [weak self] reading in Task { @MainActor in self?.receive(reading) } }
+        engine.onThresholds = { [weak self] value in
+            Task { @MainActor in
+                self?.thresholds = value
+                self?.calibratingUntil = nil
+            }
+        }
+        if !paused { startSource() }
+        keepRunning(preventingSleep: false)
+        ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.tick() }
+        }
+        tick()
+    }
+
+    private func startSource() {
+        guard let engine else { return }
+        if source.start({ engine.add($0) }) {
+            problem = nil
+        } else {
+            problem = "No motion sensor found. This app needs an Apple Silicon MacBook with an IMU."
+        }
+    }
+
+    /// Keeps App Nap from slowing the measurements while the window is hidden.
+    private func keepRunning(preventingSleep: Bool) {
+        if let activity { ProcessInfo.processInfo.endActivity(activity) }
+        activity = ProcessInfo.processInfo.beginActivity(
+            options: preventingSleep ? .userInitiated : .userInitiatedAllowingIdleSystemSleep,
+            reason: preventingSleep ? "Guarding this Mac" : "Recording motion")
+    }
+
+    func setPaused(_ value: Bool) {
+        guard value != paused else { return }
+        if value {
+            if recording != nil { toggleRecording(label: "") }
+            disarm()
+            source.stop()
+            engine?.interrupt()
+            buffer.removeAll()
+        }
+        withAnimation(.spring(duration: 0.5, bounce: 0.25)) {
+            paused = value
+            if value {
+                state = nil
+                history = []
+                intensity = 0
+                calibratingUntil = nil
+            }
+        }
+        UserDefaults.standard.set(value, forKey: "paused")
+        if !value { startSource() }
+        updateMenuText()
+        animateIcon()
+        reload()
+    }
+
+    func arm() {
+        if paused { setPaused(false) }
+        alarm.prepare()
+        monitor.arm(at: Date().timeIntervalSince1970)
+        keepRunning(preventingSleep: true)
+        withAnimation(.spring) { guardPhase = monitor.phase }
+    }
+
+    func disarm() {
+        guard guardPhase != .off else { return }
+        alarm.stop()
+        monitor.disarm()
+        keepRunning(preventingSleep: false)
+        withAnimation(.spring) { guardPhase = monitor.phase }
+    }
+
+    func show(_ item: Tab) {
+        withAnimation(.spring(duration: 0.4, bounce: 0.25)) { tab = item }
+        UserDefaults.standard.set(item.rawValue, forKey: "tab")
+    }
+
+    enum Surface { case window, panel }
+
+    func setVisible(_ surface: Surface, _ visible: Bool) {
+        switch surface {
+        case .window: if windowVisible != visible { windowVisible = visible }
+        case .panel: if panelVisible != visible { panelVisible = visible }
+        }
+        if visible {
+            now = Date().timeIntervalSince1970
+            history = buffer
+            reload()
+        }
+    }
+
+    private var anyVisible: Bool { windowVisible || panelVisible }
+
+    func shutdown() {
+        alarm.stop()
+        ticker?.invalidate()
+        source.stop()
+        engine?.shutdown()
+    }
+
+    private func receive(_ r: Reading) {
+        // A reading that was already on its way when measuring was paused is dropped.
+        guard !paused else { return }
+        lastReading = Date()
+        if monitor.update(r, thresholds: thresholds) { alarm.start() }
+        if guardPhase != monitor.phase { withAnimation(.spring) { guardPhase = monitor.phase } }
+        if let last = buffer.last, r.t - last.id > Detector.gap { buffer.removeAll() }
+        buffer.append(Point(id: r.t, accel: r.accel, gyro: r.gyro))
+        buffer.removeAll { r.t - $0.id > Self.historySeconds + 1 }
+        // With no window to look at, only the menu bar icon needs updates.
+        guard anyVisible else {
+            since = r.since
+            if state != r.state {
+                state = r.state
+                updateMenuText()
+                animateIcon()
+            }
+            return
+        }
+        now = r.t
+        history = buffer
+        since = r.since
+        tilt = r.tilt
+        lean = CGSize(width: max(-1, min(1, r.gravity.x * 3)), height: max(-1, min(1, -r.gravity.y * 3)))
+        let loudness = max(r.accel / thresholds.accel, r.gyro / thresholds.gyro)
+        intensity = min(1, log2(1 + loudness) / 4)
+        if state != r.state {
+            withAnimation(.spring(duration: 0.6, bounce: 0.3)) { state = r.state }
+            updateMenuText()
+            animateIcon()
+            reload()
+        }
+    }
+
+    private func updateMenuText() {
+        var text = ""
+        if showsMenuTime && state != nil {
+            let minutes = Int(max(0, Date().timeIntervalSince1970 - since)) / 60
+            text = minutes < 1 ? "<1m" : minutes < 60 ? "\(minutes)m" : "\(minutes / 60)h \(minutes % 60)m"
+        }
+        if menuText != text { menuText = text }
+    }
+
+    private func animateIcon() {
+        iconTask?.cancel()
+        guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { iconFrame = nil; return }
+        iconTask = Task {
+            for frame in 0..<6 {
+                iconFrame = frame
+                try? await Task.sleep(for: .milliseconds(110))
+                if Task.isCancelled { return }
+            }
+            iconFrame = nil
+        }
+    }
+
+    private func tick() {
+        updateMenuText()
+        if anyVisible { now = Date().timeIntervalSince1970 }
+        if state != nil && Date().timeIntervalSince(lastReading) > Detector.gap {
+            withAnimation { state = nil }
+            intensity = 0
+        }
+        if let until = calibratingUntil, Date().timeIntervalSince(until) > 5 { calibratingUntil = nil }
+        if anyVisible { reload() }
+    }
+
+    private func reload() {
+        guard let engine else { return }
+        let midnight = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
+        segments = engine.segments(since: midnight)
+        recordings = engine.recordings()
+    }
+
+    func total(_ wanted: MotionState) -> Double {
+        segments.filter { $0.state == wanted }.reduce(0) { $0 + $1.duration }
+    }
+
+    func toggleRecording(label: String) {
+        guard let engine else { return }
+        if recording == nil && paused { setPaused(false) }
+        if recording != nil {
+            engine.stopRecording()
+            withAnimation(.spring(duration: 0.4, bounce: 0.3)) { recording = nil }
+        } else {
+            let new = engine.startRecording(label: label)
+            withAnimation(.spring(duration: 0.4, bounce: 0.3)) { recording = new }
+        }
+        withAnimation(.spring) { reload() }
+    }
+
+    func delete(_ item: Recording) {
+        engine?.deleteRecording(item.id)
+        withAnimation(.spring) { reload() }
+    }
+
+    func setThresholds(_ value: Thresholds) {
+        thresholds = value
+        engine?.setThresholds(value)
+    }
+
+    func calibrate() {
+        calibratingUntil = Date().addingTimeInterval(Engine.calibrationSeconds)
+        engine?.startCalibration()
+    }
+
+    func export(_ item: Recording) {
+        guard let engine else { return }
+        save(engine.csv(recording: item.id), as: "\(item.label.replacingOccurrences(of: "/", with: "-")).csv")
+    }
+
+    func exportDay() {
+        guard let engine else { return }
+        save(engine.segmentsCSV(), as: "motion-periods.csv")
+    }
+
+    private func save(_ text: String, as name: String) {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = name
+        panel.allowedContentTypes = [.commaSeparatedText]
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do { try text.write(to: url, atomically: true, encoding: .utf8) }
+        catch { NSAlert(error: error).runModal() }
+    }
+}
+
+func formatDuration(_ seconds: Double) -> String {
+    let s = Int(max(0, seconds))
+    if s >= 3600 { return "\(s / 3600)h \(s % 3600 / 60)m" }
+    if s >= 60 { return "\(s / 60)m \(s % 60)s" }
+    return "\(s)s"
+}
+
+func formatClock(_ t: Double) -> String {
+    Date(timeIntervalSince1970: t).formatted(date: .omitted, time: .standard)
+}

@@ -1,0 +1,11 @@
+.build/
+dist/
+.DS_Store
+*.db
+*.db-journal
+
+# Early Python prototype, kept locally only
+/mac-motion/
+*.db-wal
+*.db-shm
+.claude/
