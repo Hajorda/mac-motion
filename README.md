@@ -26,10 +26,38 @@ open "dist/Mac Motion.app" --args --demo            # fake data, separate databa
 |---|---|
 | Now | Live state, tilt, vibration and rotation over the last 60 s |
 | Today | Still and moving totals, timeline, CSV export |
-| Record | Save labelled raw samples (about 50 per second), export or delete them |
-| Settings | Launch at login, menu bar time, sensitivity, calibration, About |
+| History | Hours per day for 7 or 30 days, and an hour-by-hour map of movement |
+| Record | Save labelled raw samples (about 50 per second), export or delete them; activity recognition |
+| Settings | Launch at login, menu bar time, sensitivity, calibration, knock shortcuts, data cleanup, About |
 
-⌘1–⌘4 switch tabs. Closing the window keeps measuring from the menu bar; quit from the panel or with ⌘Q.
+⌘1–⌘5 switch tabs. Closing the window keeps measuring from the menu bar; quit from the panel or with ⌘Q.
+
+## Knock shortcuts
+
+Off by default. Knock two or three times beside the trackpad, then pause. A knock can start or stop a
+recording, mute the sound, turn the display off or run one of your Shortcuts. Patterns need quiet around
+them, so that typing is ignored; adjust the strength in Settings if it misses or misfires.
+
+## Activity recognition
+
+Record at least two activities with labels (30 seconds each at the very least, a few minutes is better)
+and turn recognition on in the Record tab. It compares two-second windows with your own recordings
+(nearest neighbours), entirely on the Mac. Accuracy is shown once each activity has two recordings,
+and is measured on recordings that were held back from learning.
+
+## Data
+
+Still/moving history is kept forever unless you choose a shorter time in Settings. Recordings stay until
+you delete them.
+
+## Development
+
+```sh
+swift test
+```
+
+Sensor, detection, storage and learning live in `MotionCore`, which has no interface code and is
+covered by tests.
 
 ## Menu bar
 
