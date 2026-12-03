@@ -30,7 +30,12 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 
-codesign --force --sign - "$APP"
+# Ad-hoc by default. A Developer ID identity also needs the hardened runtime to be notarized.
+if [ -n "${SIGN_IDENTITY:-}" ]; then
+  codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$APP"
+else
+  codesign --force --sign - "$APP"
+fi
 echo "Built $APP"
 
 # `sh scripts/build-app.sh --install` also copies the app to /Applications (best for "Launch at login").

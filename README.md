@@ -6,7 +6,7 @@
 
 **Your MacBook can feel movement. This menu bar app shows you what it feels.**
 
-**[Website](https://hajorda.github.io/mac-motion/)** · [Install](#install)
+**[Download for Mac](https://github.com/Hajorda/mac-motion/releases/latest/download/Mac-Motion.dmg)** · [Website](https://hajorda.github.io/mac-motion/) · [Install](#install)
 
 [![CI](https://github.com/Hajorda/mac-motion/actions/workflows/ci.yml/badge.svg)](https://github.com/Hajorda/mac-motion/actions/workflows/ci.yml)
 ![macOS 14+](https://img.shields.io/badge/macOS-14%2B-black?logo=apple)
@@ -46,8 +46,18 @@ The screenshots use the built-in demo mode, with made-up data.
 
 ## Install
 
-You need an Apple Silicon MacBook with a motion sensor, macOS 14 or newer, and Xcode or its command line
-tools. It has been tried on one machine: a MacBook Air M4 with macOS 26.
+You need an Apple Silicon MacBook with a motion sensor and macOS 14 or newer. It has been tried on one
+machine: a MacBook Air M4 with macOS 26.
+
+### Download
+
+1. Download [Mac-Motion.dmg](https://github.com/Hajorda/mac-motion/releases/latest/download/Mac-Motion.dmg), open it and drag **Mac Motion** onto Applications.
+2. Open the app. macOS says it cannot verify it, because it is not notarized by Apple. Choose **Done**.
+3. In **System Settings ▸ Privacy & Security**, scroll down and choose **Open Anyway**. This is needed once.
+
+### Build from source
+
+This needs Xcode or its command line tools.
 
 ```sh
 git clone https://github.com/Hajorda/mac-motion.git
@@ -101,7 +111,7 @@ IMU (about 200 Hz) → 50 Hz samples → Detector ─→ still / moving ─→ S
 | `Sources/MotionCore` | Sensor, detection, storage and learning, with no interface code |
 | `Sources/MacMotion` | SwiftUI app and menu bar panel |
 | `Tests` | Unit tests: `swift test` |
-| `scripts` | App bundle and icon |
+| `scripts` | App bundle, icon and disk image (`sh scripts/make-dmg.sh`) |
 | `docs` | [Website](https://hajorda.github.io/mac-motion/), served by GitHub Pages, and screenshots |
 
 ## Privacy

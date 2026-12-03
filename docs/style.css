@@ -141,6 +141,13 @@ figcaption { font-size: 13px; margin-top: 18px; }
 
 #install { max-width: 760px; margin: 0 auto; }
 #install > p { text-align: center; margin: -12px 0 22px; }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 22px 0 48px; list-style: none; counter-reset: step; }
+.steps li { counter-increment: step; }
+.steps li::before { content: counter(step); display: grid; place-items: center; width: 26px; height: 26px; margin-bottom: 12px; border-radius: 50%; background: rgba(41, 184, 153, .16); color: var(--accent-text); font-size: 13px; font-weight: 600; }
+.steps code { font-size: 12px; }
+#install > .or { text-align: center; }
+#install > .or + p { margin: 0 0 18px; }
+.fine a { text-underline-offset: 2px; }
 .code { position: relative; }
 .code pre { overflow-x: auto; font-size: 13px; line-height: 1.9; padding-top: 34px; }
 .code .button { position: absolute; top: 12px; right: 12px; padding: 8px 14px; }
@@ -162,7 +169,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; padding: 32px
   header .pills { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
   header .pills a { padding: 8px 12px; }
   section { padding: 48px 0; scroll-margin-top: 80px; }
-  .grid, .grid.two, .knock { grid-template-columns: 1fr; }
+  .grid, .grid.two, .knock, .steps { grid-template-columns: 1fr; }
   .shots button { padding: 9px 11px; }
 }
 @media (prefers-reduced-motion: reduce) {

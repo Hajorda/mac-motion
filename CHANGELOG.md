@@ -2,6 +2,7 @@
 
 ## 0.2
 
+- Disk image installer with a drag-to-Applications window
 - Storage usage, history retention and bulk deletion
 - Double and triple knock shortcuts
 - History tab with daily totals and an hourly map

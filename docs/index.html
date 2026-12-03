@@ -34,10 +34,10 @@
       <h1>Your MacBook can feel movement.</h1>
       <p class="lead">Mac Motion reads the motion sensor inside Apple Silicon MacBooks and shows you what it feels. No admin password, no account, and your data stays on your Mac.</p>
       <div class="actions">
-        <a class="button filled" href="#install">Install</a>
+        <a class="button filled" href="https://github.com/Hajorda/mac-motion/releases/latest/download/Mac-Motion.dmg">Download for Mac</a>
         <a class="button" href="https://github.com/Hajorda/mac-motion">View the code</a>
       </div>
-      <p class="fine">Free and open source · macOS 14 or newer · Apple Silicon MacBook</p>
+      <p class="fine">Free and open source · macOS 14 or newer · Apple Silicon MacBook · <a href="#install">How to install</a></p>
     </div>
 
     <div class="live appear">
@@ -97,7 +97,15 @@
 
   <section id="install">
     <h2 class="appear">Install</h2>
-    <p class="appear muted">You build it from source, so you need Xcode or its command line tools.</p>
+    <p class="appear muted">Download, drag, approve once.</p>
+    <div class="actions center appear"><a class="button filled" href="https://github.com/Hajorda/mac-motion/releases/latest/download/Mac-Motion.dmg">Download for Mac</a></div>
+    <ol class="steps">
+      <li class="card appear"><h3>Open the download</h3><p>Open <code>Mac-Motion.dmg</code> and drag the app onto Applications.</p></li>
+      <li class="card appear"><h3>Try to open it</h3><p>macOS says it cannot verify the app, because it is not notarized by Apple. Choose Done.</p></li>
+      <li class="card appear"><h3>Allow it once</h3><p>In System Settings ▸ Privacy &amp; Security, scroll down and choose Open Anyway.</p></li>
+    </ol>
+    <h3 class="appear or">Or build it from source</h3>
+    <p class="appear muted">You need Xcode or its command line tools.</p>
     <div class="card code appear">
       <button class="button" id="copy" type="button">Copy</button>
       <pre><code id="commands">git clone https://github.com/Hajorda/mac-motion.git
