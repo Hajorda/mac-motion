@@ -229,6 +229,7 @@
       image.src = `screenshots/${shot}.png`;
       image.width = w;
       image.height = h;
+      image.style.setProperty("--w", `${w}px`);   // the files are twice this size, for Retina
       image.alt = text;
       $("shotText").textContent = text;
       image.decode().catch(() => {}).then(() => image.classList.remove("out"));

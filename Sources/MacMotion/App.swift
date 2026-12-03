@@ -34,11 +34,14 @@ struct MacMotionApp: App {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    let model = AppModel(demo: CommandLine.arguments.contains("--demo"))
+    let model = Snapshots.folder == nil
+        ? AppModel(demo: CommandLine.arguments.contains("--demo"))
+        : AppModel(demo: true, database: Snapshots.database)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
+        if Snapshots.folder != nil { Snapshots.seed(Snapshots.database) }
         model.start()
 
         let event = NSAppleEventManager.shared().currentAppleEvent
@@ -47,12 +50,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             DispatchQueue.main.async { NSApp.windows.first { $0.title == "Mac Motion" }?.close() }
         }
         // `--panel` shows the menu bar panel in an ordinary window, for checking its design.
-        if CommandLine.arguments.contains("--panel") {
+        if CommandLine.arguments.contains("--panel") || Snapshots.folder != nil {
             let window = NSWindow(contentViewController: NSHostingController(rootView: MenuPanel().environment(model)))
             window.title = "Panel Preview"
             window.isReleasedWhenClosed = false
             window.makeKeyAndOrderFront(nil)
             preview = window
+            if let folder = Snapshots.folder {
+                DispatchQueue.main.async { Snapshots.take(into: folder, model: self.model, panel: window) }
+            }
         }
     }
 

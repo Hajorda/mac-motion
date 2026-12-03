@@ -76,8 +76,12 @@ final class AppModel {
     private var ticker: Timer?
     private var activity: NSObjectProtocol?
 
-    init(demo: Bool) {
+    /// Overrides where data is kept, for screenshots.
+    private let database: String?
+
+    init(demo: Bool, database: String? = nil) {
         self.demo = demo
+        self.database = database
         source = demo ? DemoSensor() : MotionSensor()
     }
 
@@ -85,7 +89,7 @@ final class AppModel {
         let folder = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("MacMotion")
         // Demo data is kept apart so it never mixes with real measurements.
-        let path = folder.appendingPathComponent(demo ? "demo.db" : "motion.db").path
+        let path = database ?? folder.appendingPathComponent(demo ? "demo.db" : "motion.db").path
         guard let store = Store(path: path) else { problem = "Could not open the database."; return }
         let engine = Engine(store: store)
         self.engine = engine
@@ -248,6 +252,8 @@ final class AppModel {
     enum Surface { case window, panel }
 
     func setVisible(_ surface: Surface, _ visible: Bool) {
+        // Screenshots must stay current even if another window covers the app.
+        let visible = visible || database != nil
         switch surface {
         case .window: if windowVisible != visible { windowVisible = visible }
         case .panel: if panelVisible != visible { panelVisible = visible }

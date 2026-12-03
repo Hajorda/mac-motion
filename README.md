@@ -36,13 +36,13 @@ and your data stays on your Mac.
 
 ## Screenshots
 
-The screenshots use the built-in demo mode, with made-up data.
+The screenshots show made-up data. Retake them with `sh scripts/make-screenshots.sh`.
 
 | Today | History |
 |---|---|
 | <img src="docs/screenshots/today.png" alt="Today tab with totals, a timeline and the latest periods"> | <img src="docs/screenshots/history.png" alt="History tab with hours per day and an hourly movement map"> |
 | **Record and recognise** | **Menu bar panel** |
-| <img src="docs/screenshots/record.png" alt="Record tab with activity presets, training progress and recordings"> | <div align="center"><img src="docs/screenshots/panel.png" width="230" alt="Menu bar panel with live state, today's totals, record, pause and guard"></div> |
+| <img src="docs/screenshots/record.png" alt="Record tab with activity presets, training progress and recordings"> | <div align="center"><img src="docs/screenshots/panel.png" width="290" alt="Menu bar panel with live state, today's totals, record, pause and guard"></div> |
 
 ## Install
 
