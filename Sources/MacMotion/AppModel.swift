@@ -59,6 +59,11 @@ final class AppModel {
             updateMenuText()
         }
     }
+    /// The first-launch guide.
+    private(set) var welcoming = false
+    private(set) var welcomePage = 0
+    /// True once a calibration has finished since the app started.
+    private(set) var calibrated = false
     /// 0 when perfectly calm, 1 when shaking hard. Drives the animation.
     private(set) var intensity = 0.0
 
@@ -83,6 +88,7 @@ final class AppModel {
         self.demo = demo
         self.database = database
         source = demo ? DemoSensor() : MotionSensor()
+        welcoming = database == nil && !UserDefaults.standard.bool(forKey: "welcomed")
     }
 
     func start() {
@@ -101,6 +107,7 @@ final class AppModel {
         engine.onReading = { [weak self] reading in Task { @MainActor in self?.receive(reading) } }
         engine.onThresholds = { [weak self] value in
             Task { @MainActor in
+                if self?.calibratingUntil != nil { self?.calibrated = true }
                 self?.thresholds = value
                 self?.calibratingUntil = nil
             }
@@ -191,7 +198,36 @@ final class AppModel {
         engine?.setKnockThreshold(value)
     }
 
+    func showWelcome() {
+        withAnimation(.spring) {
+            welcomePage = 0
+            lastKnock = nil
+            welcoming = true
+        }
+    }
+
+    func turnWelcome(by step: Int) {
+        guard welcomePage + step < WelcomeView.pages else { return finishWelcome() }
+        withAnimation(.spring(duration: 0.4, bounce: 0.2)) {
+            welcomePage = max(0, welcomePage + step)
+            lastKnock = nil
+        }
+    }
+
+    func finishWelcome() {
+        UserDefaults.standard.set(true, forKey: "welcomed")
+        withAnimation(.spring) {
+            welcoming = false
+            lastKnock = nil
+        }
+    }
+
     private func knocked(_ count: Int) {
+        // In the guide a knock is only shown, never acted on.
+        if welcoming && windowVisible && !paused {
+            withAnimation(.spring) { lastKnock = (count, Date(), "Recognised") }
+            return
+        }
         // Knocking is ignored while guarding, and just after an action whose own sound shakes the Mac.
         guard knocksEnabled, !paused, guardPhase == .off, Date().timeIntervalSince(lastAction) > 1.5 else { return }
         lastAction = Date()

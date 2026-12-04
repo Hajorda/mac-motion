@@ -52,8 +52,7 @@ machine: a MacBook Air M4 with macOS 26.
 ### Download
 
 1. Download [Mac-Motion.dmg](https://github.com/Hajorda/mac-motion/releases/latest/download/Mac-Motion.dmg), open it and drag **Mac Motion** onto Applications.
-2. Open the app. macOS says it cannot verify it, because it is not notarized by Apple. Choose **Done**.
-3. In **System Settings ▸ Privacy & Security**, scroll down and choose **Open Anyway**. This is needed once.
+2. Open the app and choose **Open** when macOS asks about a downloaded app. It is signed and notarized by Apple.
 
 ### Build from source
 
@@ -85,7 +84,10 @@ open "dist/Mac Motion.app" --args --demo
 **Tabs** (⌘1 to ⌘5): Now, Today, History, Record, Settings. Closing the window keeps measuring from the
 menu bar.
 
-**Calibrate first.** In Settings, put the Mac on a table and start calibration.
+**First launch** opens a short guide: sensor check, calibration and a knock test. You can show it again
+from About in Settings.
+
+**Calibrate** again in Settings if your desk changes.
 
 **Knock shortcuts** are off by default. Knock two or three times beside the trackpad, then pause. Patterns
 need quiet around them so that typing is ignored; adjust the strength if it misses or misfires.
@@ -116,7 +118,8 @@ IMU (about 200 Hz) → 50 Hz samples → Detector ─→ still / moving ─→ S
 
 ## Privacy
 
-Everything is stored in `~/Library/Application Support/MacMotion/`. The app sends nothing anywhere.
+Everything is stored in `~/Library/Application Support/MacMotion/`. None of it is sent anywhere. The only
+network request is **Check for updates**, which asks GitHub for the latest version when you press it.
 History is kept until you delete it or choose a shorter retention; recordings stay until you delete them.
 
 ## Limits
@@ -126,7 +129,7 @@ for the App Store. Knock and activity detection depend on your desk and habits a
 
 ## Credits
 
-Built by **hajorda**. The sensor report layout follows the research in
+Built by **hajorda** ([ablt.dev](https://ablt.dev)). The sensor report layout follows the research in
 [olvvier/apple-silicon-accelerometer](https://github.com/olvvier/apple-silicon-accelerometer).
 
 ## License

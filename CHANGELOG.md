@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3
+
+- Signed with a Developer ID and notarized by Apple, so no more “Open Anyway” step
+- First-launch guide: sensor check, calibration and a knock test
+- Check for updates, only when the button is pressed
+- New app identifier, `dev.ablt.macmotion`; settings carry over, launch at login must be switched on again
+
 ## 0.2
 
 - Disk image installer with a drag-to-Applications window

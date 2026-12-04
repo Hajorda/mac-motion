@@ -11,6 +11,29 @@ struct RootView: View {
     private var tab: Tab { model.tab }
 
     var body: some View {
+        Group {
+            if model.welcoming {
+                WelcomeView().transition(.opacity)
+            } else {
+                main.transition(.opacity)
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.top, 12)
+        .padding(.bottom, 24)
+        .background {
+            ZStack {
+                Rectangle().fill(.background)
+                RadialGradient(colors: [Theme.color(model.state).opacity(0.13), .clear],
+                               center: .top, startRadius: 0, endRadius: 520)
+                    .animation(.easeInOut(duration: 0.9), value: model.state)
+            }
+            .ignoresSafeArea()
+        }
+        .background(VisibilityReader { model.setVisible(.window, $0) })
+    }
+
+    private var main: some View {
         VStack(spacing: 20) {
             tabs
             if let problem = model.problem {
@@ -43,19 +66,6 @@ struct RootView: View {
                                     removal: .opacity.animation(.easeOut(duration: 0.1))))
             .id(tab)
         }
-        .padding(.horizontal, 24)
-        .padding(.top, 12)
-        .padding(.bottom, 24)
-        .background {
-            ZStack {
-                Rectangle().fill(.background)
-                RadialGradient(colors: [Theme.color(model.state).opacity(0.13), .clear],
-                               center: .top, startRadius: 0, endRadius: 520)
-                    .animation(.easeInOut(duration: 0.9), value: model.state)
-            }
-            .ignoresSafeArea()
-        }
-        .background(VisibilityReader { model.setVisible(.window, $0) })
     }
 
     private var tabs: some View {

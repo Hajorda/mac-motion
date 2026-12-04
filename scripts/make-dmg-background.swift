@@ -1,7 +1,9 @@
 import AppKit
 
-// Draws the installer window background at 1x and 2x: swift make-dmg-background.swift <folder>
+// Draws the installer window background at 1x and 2x: swift make-dmg-background.swift <folder> [unsigned]
+// `unsigned` adds the first-launch instructions an app that Apple has not notarized needs.
 let folder = CommandLine.arguments[1]
+let unsigned = CommandLine.arguments.contains("unsigned")
 try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
 
 // Window size in points. Keep in step with make-dmg.sh.
@@ -51,12 +53,14 @@ func render(scale: CGFloat) -> Data {
     teal.setStroke()
     head.stroke()
 
-    let box = NSRect(x: 40, y: 28, width: width - 80, height: 74)
-    NSColor.white.withAlphaComponent(0.75).setFill()
-    NSBezierPath(roundedRect: box, xRadius: 14, yRadius: 14).fill()
-    text("First launch: macOS will say it cannot verify the app", top: 332, size: 12, weight: .semibold, color: ink)
-    text("Open System Settings ▸ Privacy & Security, then choose “Open Anyway”.", top: 355, size: 12,
-         weight: .regular, color: muted)
+    if unsigned {
+        let box = NSRect(x: 40, y: 28, width: width - 80, height: 74)
+        NSColor.white.withAlphaComponent(0.75).setFill()
+        NSBezierPath(roundedRect: box, xRadius: 14, yRadius: 14).fill()
+        text("First launch: macOS will say it cannot verify the app", top: 332, size: 12, weight: .semibold, color: ink)
+        text("Open System Settings ▸ Privacy & Security, then choose “Open Anyway”.", top: 355, size: 12,
+             weight: .regular, color: muted)
+    }
 
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!

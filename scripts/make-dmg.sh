@@ -18,6 +18,9 @@ fi
 
 sh scripts/build-app.sh
 
+NOTARIZE=""
+if [ -n "${SIGN_IDENTITY:-}" ] && [ -n "${NOTARY_PROFILE:-}" ]; then NOTARIZE=1; fi
+
 WORK="$(mktemp -d)"
 DEVICE=""
 cleanup() {
@@ -26,7 +29,18 @@ cleanup() {
 }
 trap cleanup EXIT
 
-swift scripts/make-dmg-background.swift "$WORK/art"
+notarize() {
+  xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" --wait
+}
+
+# The app gets its own ticket, so it still opens offline after being copied out of the image.
+if [ -n "$NOTARIZE" ]; then
+  ditto -c -k --keepParent "dist/$NAME.app" "$WORK/app.zip"
+  notarize "$WORK/app.zip"
+  xcrun stapler staple "dist/$NAME.app"
+fi
+
+swift scripts/make-dmg-background.swift "$WORK/art" ${NOTARIZE:-unsigned}
 mkdir -p "$WORK/root/.background"
 cp -R "dist/$NAME.app" "$WORK/root/"
 ln -s /Applications "$WORK/root/Applications"
@@ -85,8 +99,8 @@ hdiutil convert -quiet "$WORK/rw.dmg" -format UDZO -imagekey zlib-level=9 -o "$D
 
 if [ -n "${SIGN_IDENTITY:-}" ]; then
   codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG"
-  if [ -n "${NOTARY_PROFILE:-}" ]; then
-    xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
+  if [ -n "$NOTARIZE" ]; then
+    notarize "$DMG"
     xcrun stapler staple "$DMG"
   fi
 fi

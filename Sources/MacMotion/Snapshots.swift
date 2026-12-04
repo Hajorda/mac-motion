@@ -71,6 +71,26 @@ enum Snapshots {
             window.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
 
+            // `--preview` captures the welcome guide and About card instead, for checking them.
+            if CommandLine.arguments.contains("--preview") {
+                model.showWelcome()
+                for page in 1...WelcomeView.pages {
+                    await pause(3)
+                    _ = save(window, to: folder.appendingPathComponent("welcome\(page).png"), radius: 16)
+                    if page < WelcomeView.pages { model.turnWelcome(by: 1) }
+                }
+                window.orderOut(nil)
+                let about = NSWindow(contentViewController: NSHostingController(
+                    rootView: AboutCard().environment(model).frame(width: 520).padding(20)))
+                about.collectionBehavior = [.canJoinAllSpaces]
+                about.level = .floating
+                about.makeKeyAndOrderFront(nil)
+                await pause(2)
+                _ = save(about, to: folder.appendingPathComponent("about.png"), radius: 12)
+                for suffix in ["", "-wal", "-shm"] { try? FileManager.default.removeItem(atPath: database + suffix) }
+                exit(0)
+            }
+
             // The demo sensor moves for 7 of every 16 seconds. At 71 s the chart holds several
             // bursts and the Mac has just settled, so the picture is calm and the chart is full.
             print("Collecting a minute of demo data…")

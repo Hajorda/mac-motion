@@ -97,12 +97,12 @@
 
   <section id="install">
     <h2 class="appear">Install</h2>
-    <p class="appear muted">Download, drag, approve once.</p>
+    <p class="appear muted">Download, drag, open.</p>
     <div class="actions center appear"><a class="button filled" href="https://github.com/Hajorda/mac-motion/releases/latest/download/Mac-Motion.dmg">Download for Mac</a></div>
     <ol class="steps">
       <li class="card appear"><h3>Open the download</h3><p>Open <code>Mac-Motion.dmg</code> and drag the app onto Applications.</p></li>
-      <li class="card appear"><h3>Try to open it</h3><p>macOS says it cannot verify the app, because it is not notarized by Apple. Choose Done.</p></li>
-      <li class="card appear"><h3>Allow it once</h3><p>In System Settings ▸ Privacy &amp; Security, scroll down and choose Open Anyway.</p></li>
+      <li class="card appear"><h3>Open the app</h3><p>It is signed and notarized by Apple. Choose Open when macOS asks about a downloaded app.</p></li>
+      <li class="card appear"><h3>Follow the guide</h3><p>A short first-launch guide checks the sensor, calibrates and lets you try a knock.</p></li>
     </ol>
     <h3 class="appear or">Or build it from source</h3>
     <p class="appear muted">You need Xcode or its command line tools.</p>
@@ -114,14 +114,14 @@ sh scripts/build-app.sh --install
 open "/Applications/Mac Motion.app"</code></pre>
     </div>
     <div class="grid two">
-      <article class="card appear"><h3>Private</h3><p>Everything is stored in <code>~/Library/Application Support/MacMotion/</code>. The app sends nothing anywhere.</p></article>
+      <article class="card appear"><h3>Private</h3><p>Everything is stored in <code>~/Library/Application Support/MacMotion/</code>. None of it is sent anywhere. Checking for updates asks GitHub, only when you press the button.</p></article>
       <article class="card appear"><h3>Good to know</h3><p>Tried on one machine, a MacBook Air M4 with macOS 26. Apple does not document this sensor, so an update can break it. Guard mode is not theft protection.</p></article>
     </div>
   </section>
 </main>
 
 <footer>
-  <p>Built by <strong>hajorda</strong> · <a href="https://github.com/Hajorda/mac-motion/blob/main/LICENSE">MIT license</a> · Sensor research by <a href="https://github.com/olvvier/apple-silicon-accelerometer">olvvier</a></p>
+  <p>Built by <strong>hajorda</strong> · <a href="https://ablt.dev">ablt.dev</a> · <a href="https://github.com/Hajorda/mac-motion/blob/main/LICENSE">MIT license</a> · Sensor research by <a href="https://github.com/olvvier/apple-silicon-accelerometer">olvvier</a></p>
 </footer>
 
 <script src="app.js"></script>

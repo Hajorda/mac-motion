@@ -7,6 +7,7 @@ enum Entry {
     static func main() {
         // `MacMotion --check` reads the real sensor for a few seconds without opening a window.
         if CommandLine.arguments.contains("--check") { exit(SensorCheck.run()) }
+        Migration.run()
         MacMotionApp.main()
     }
 }
